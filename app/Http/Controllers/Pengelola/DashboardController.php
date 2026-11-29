@@ -25,7 +25,9 @@ class DashboardController extends Controller
         $totalPenghuniAktif = Sewa::where('status', 'Aktif')->distinct('user_id')->count('user_id');
 
         $bookingMenunggu = Booking::where('status', 'Menunggu Validasi')->count();
-        $pembayaranMenunggu = Pembayaran::where('status', 'Menunggu Validasi')->count();
+        $pembayaranBerhasilHariIni = Pembayaran::where('status', 'Lunas')
+            ->whereDate('tanggal_bayar', now()->toDateString())
+            ->count();
         $tagihanBelumLunas = Tagihan::whereIn('status', ['Belum Dibayar', 'Terlambat'])->count();
         $keluhanMenunggu = Keluhan::where('status', 'Menunggu')->count();
 
@@ -46,14 +48,14 @@ class DashboardController extends Controller
             'kamarTerisi',
             'totalPenghuniAktif',
             'bookingMenunggu',
-            'pembayaranMenunggu',
             'tagihanBelumLunas',
             'keluhanMenunggu',
             'recentBookings',
             'recentPembayarans',
             'recentKeluhans',
             'recentRatings',
-            'pendapatanBulanIni'
+            'pendapatanBulanIni',
+            'pembayaranBerhasilHariIni'
         ));
     }
 }

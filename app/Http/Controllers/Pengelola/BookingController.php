@@ -99,13 +99,8 @@ class BookingController extends Controller
     {
         return $booking->pembayarans()
             ->where('jenis_pembayaran', 'Booking Awal')
-            ->where(function ($query) use ($booking) {
-                $query->where('status', 'Menunggu Validasi');
-
-                if (in_array($booking->midtrans_status, ['settlement', 'capture'], true)) {
-                    $query->orWhere('metode_pembayaran', 'QRIS');
-                }
-            })
+            ->where('status', 'Menunggu Validasi')
+            ->where('metode_pembayaran', '!=', 'QRIS')
             ->exists();
     }
 

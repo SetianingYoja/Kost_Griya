@@ -37,6 +37,10 @@ class PembayaranController extends Controller
             $query->where('status', $status);
         }
 
+        if ($status === 'Menunggu Validasi') {
+            $query->where('metode_pembayaran', '!=', 'QRIS');
+        }
+
         if ($jenis) {
             $query->where('jenis_pembayaran', $jenis);
         }
@@ -64,6 +68,10 @@ class PembayaranController extends Controller
     public function approve(Request $request, $id)
     {
         $pembayaran = Pembayaran::with(['user', 'booking.kamar', 'tagihan', 'perpanjangan'])->findOrFail($id);
+
+        if ($pembayaran->metode_pembayaran === 'QRIS') {
+            return back()->with('error', 'Pembayaran QRIS Midtrans dikonfirmasi otomatis dan tidak dapat divalidasi secara manual.');
+        }
 
         if ($pembayaran->status === 'Lunas') {
             return back()->with('info', 'Pembayaran ini sudah berstatus Lunas.');
@@ -343,13 +351,18 @@ class PembayaranController extends Controller
 
     public function reject(Request $request, $id)
     {
+        $pembayaran = Pembayaran::findOrFail($id);
+
+        if ($pembayaran->metode_pembayaran === 'QRIS') {
+            return back()->with('error', 'Pembayaran QRIS Midtrans dikonfirmasi otomatis dan tidak dapat ditolak secara manual.');
+        }
+
         $request->validate([
             'catatan_pemilik' => ['required', 'string', 'max:500'],
         ], [
             'catatan_pemilik.required' => 'Mohon berikan alasan penolakan bukti pembayaran untuk penghuni.',
         ]);
 
-        $pembayaran = Pembayaran::findOrFail($id);
         $pembayaran->status = 'Ditolak';
         $pembayaran->catatan_pemilik = $request->catatan_pemilik;
         $pembayaran->diverifikasi_pada = Carbon::now();

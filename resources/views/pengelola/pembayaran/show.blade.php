@@ -28,6 +28,8 @@
                 <span class="badge bg-light text-primary border px-3 py-2 fw-semibold fs-6">{{ $pembayaran->jenis_pembayaran }}</span>
                 @if($pembayaran->status === 'Lunas')
                     <span class="badge bg-success px-3 py-2 fs-6">Lunas</span>
+                @elseif($pembayaran->status === 'DP Dibayar')
+                    <span class="badge bg-info text-dark px-3 py-2 fs-6">DP Dibayar</span>
                 @elseif($pembayaran->status === 'Ditolak')
                     <span class="badge bg-danger px-3 py-2 fs-6">Ditolak</span>
                 @else
@@ -158,15 +160,14 @@
                 </div>
             @endif
 
-            {{-- Validasi Actions --}}
-            @if($pembayaran->status !== 'Lunas')
+            @if($isQris)
+                <div class="alert alert-info mt-4 mb-0">
+                    Pembayaran QRIS Midtrans dikonfirmasi otomatis melalui webhook. Tidak diperlukan validasi pembayaran manual.
+                </div>
+            @elseif($pembayaran->status !== 'Lunas')
                 <div class="p-4 bg-light rounded-3 border mt-4">
                     <h5 class="fw-bold text-secondary mb-3">
-                        @if($isQris)
-                            <i class="bi bi-check2-all me-1"></i>Tindakan Validasi QRIS:
-                        @else
-                            Tindakan Validasi Transfer:
-                        @endif
+                        Tindakan Validasi Transfer:
                     </h5>
                     <div class="d-flex flex-wrap gap-2">
                         <form action="{{ route('pengelola.pembayaran.approve', $pembayaran->id) }}" method="POST"
@@ -188,11 +189,7 @@
                             @csrf
                             @method('PATCH')
                             <label class="form-label small fw-semibold text-secondary">
-                                @if($isQris)
-                                    Alasan Penolakan (Misal: transaksi tidak valid / status Midtrans tidak sesuai):
-                                @else
-                                    Alasan Penolakan (Misal: mutasi tidak ditemukan / nominal kurang):
-                                @endif
+                                Alasan Penolakan (Misal: mutasi tidak ditemukan / nominal kurang):
                             </label>
                             <textarea name="catatan_pemilik" rows="3" class="form-control mb-2"
                                       placeholder="Jelaskan alasan penolakan..." required></textarea>

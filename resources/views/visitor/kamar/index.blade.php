@@ -97,12 +97,12 @@
                                     <i class="bi bi-calendar-check-fill me-1"></i> Tersedia
                                 </span>
                             @else
-                                <span class="room-badge-status status-{{ strtolower(str_replace(' ', '-', $kamar->status)) }}">
-                                    @if($kamar->status === 'Tersedia')
+                                <span class="room-badge-status status-{{ strtolower(str_replace(' ', '-', $kamar->effective_status)) }}">
+                                    @if($kamar->effective_status === 'Tersedia')
                                         <i class="bi bi-check-circle-fill me-1"></i> Tersedia
-                                    @elseif($kamar->status === 'Sedang Diproses')
+                                    @elseif($kamar->effective_status === 'Sedang Diproses')
                                         <i class="bi bi-clock-history me-1"></i> Sedang Diproses
-                                    @elseif($kamar->status === 'Terisi')
+                                    @elseif($kamar->effective_status === 'Terisi')
                                         <i class="bi bi-x-circle-fill me-1"></i> Terisi
                                     @else
                                         <i class="bi bi-slash-circle me-1"></i> Tidak Tersedia

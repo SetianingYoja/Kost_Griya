@@ -21,3 +21,8 @@ Schedule::command('perpanjangan:generate-tagihan')
 Schedule::command('bookings:expire')
     ->dailyAt('02:00')
     ->timezone('Asia/Jakarta');
+
+// Expire active leases whose end date has passed
+Schedule::command('expire:leases')
+    ->dailyAt('03:00')
+    ->timezone('Asia/Jakarta');

@@ -8,6 +8,12 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\VisitorController;
 use Illuminate\Support\Facades\Route;
 
+// Public password reset routes (no auth, only web)
+Route::get('/pengelola/password/reset/{token}', [PengelolaPenghuniController::class, 'showResetFormToken'])
+    ->name('pengelola.password.reset');
+Route::post('/pengelola/password/reset', [PengelolaPenghuniController::class, 'resetPasswordViaEmail'])
+    ->name('pengelola.password.update');
+
 /*
 |--------------------------------------------------------------------------
 | Midtrans Webhook Payment Notification
@@ -43,6 +49,12 @@ use App\Http\Controllers\Penghuni\RatingController as PenghuniRatingController;
 use App\Http\Controllers\Penghuni\RiwayatController as PenghuniRiwayatController;
 use App\Http\Controllers\Penghuni\TagihanController as PenghuniTagihanController;
 
+// Public password reset routes (no auth, only web)
+Route::get('/pengelola/password/reset/{token}', [PengelolaPenghuniController::class, 'showResetFormToken'])
+    ->name('pengelola.password.reset');
+Route::post('/pengelola/password/reset', [PengelolaPenghuniController::class, 'resetPasswordViaEmail'])
+    ->name('pengelola.password.update');
+
 /*
 |--------------------------------------------------------------------------
 | Visitor
@@ -62,6 +74,12 @@ Route::get('/ulasan', [VisitorController::class, 'ulasanIndex'])
 
 Route::get('/tentang', [VisitorController::class, 'tentang'])
     ->name('tentang');
+
+// Public password reset routes (no auth, only web)
+Route::get('/pengelola/password/reset/{token}', [PengelolaPenghuniController::class, 'showResetFormToken'])
+    ->name('pengelola.password.reset');
+Route::post('/pengelola/password/reset', [PengelolaPenghuniController::class, 'resetPasswordViaEmail'])
+    ->name('pengelola.password.update');
 
 /*
 |--------------------------------------------------------------------------
@@ -87,6 +105,12 @@ Route::middleware('guest')->group(function () {
 Route::post('/logout', [AuthController::class, 'logout'])
     ->middleware('auth')
     ->name('logout');
+
+// Public password reset routes (no auth, only web)
+Route::get('/pengelola/password/reset/{token}', [PengelolaPenghuniController::class, 'showResetFormToken'])
+    ->name('pengelola.password.reset');
+Route::post('/pengelola/password/reset', [PengelolaPenghuniController::class, 'resetPasswordViaEmail'])
+    ->name('pengelola.password.update');
 
 /*
 |--------------------------------------------------------------------------
@@ -117,6 +141,12 @@ Route::middleware('auth')->group(function () {
     Route::put('/profile/password', [ProfileController::class, 'updatePassword'])
         ->name('profile.password');
 });
+
+// Public password reset routes (no auth, only web)
+Route::get('/pengelola/password/reset/{token}', [PengelolaPenghuniController::class, 'showResetFormToken'])
+    ->name('pengelola.password.reset');
+Route::post('/pengelola/password/reset', [PengelolaPenghuniController::class, 'resetPasswordViaEmail'])
+    ->name('pengelola.password.update');
 
 /*
 |--------------------------------------------------------------------------
@@ -171,8 +201,6 @@ Route::middleware(['auth', 'role:super-admin'])
                 ->name('laporan');
         });
 
-
-
         Route::middleware('permission:manage-kamar')->group(function () {
             Route::get('/kamar/create', [PengelolaKamarController::class, 'create'])->name('kamar.create');
             Route::post('/kamar', [PengelolaKamarController::class, 'store'])->name('kamar.store');
@@ -203,7 +231,6 @@ Route::middleware(['auth', 'role:super-admin'])
             Route::get('/penghuni/{id}/password/reset', [PengelolaPenghuniController::class, 'showResetForm'])->name('penghuni.password.request');
             Route::post('/penghuni/{id}/password/email', [PengelolaPenghuniController::class, 'sendResetLink'])->name('penghuni.password.email');
             Route::post('/penghuni/{id}/password/reset', [PengelolaPenghuniController::class, 'resetPassword'])->name('penghuni.password.update');
-            Route::get('/penghuni/password/reset/{token}', [PengelolaPenghuniController::class, 'showResetFormToken'])->name('password.reset');
 
             Route::get('/penghuni/{id}', [PengelolaPenghuniController::class, 'show'])->name('penghuni.show');
         });
@@ -250,6 +277,12 @@ Route::middleware(['auth', 'role:super-admin'])
         });
 
     });
+
+// Public password reset routes (no auth, only web)
+Route::get('/pengelola/password/reset/{token}', [PengelolaPenghuniController::class, 'showResetFormToken'])
+    ->name('pengelola.password.reset');
+Route::post('/pengelola/password/reset', [PengelolaPenghuniController::class, 'resetPasswordViaEmail'])
+    ->name('pengelola.password.update');
 
 /*
 |--------------------------------------------------------------------------
@@ -298,7 +331,6 @@ Route::middleware(['auth', 'role:pengelola'])
             Route::get('/penghuni/{id}/password/reset', [PengelolaPenghuniController::class, 'showResetForm'])->name('penghuni.password.request');
             Route::post('/penghuni/{id}/password/email', [PengelolaPenghuniController::class, 'sendResetLink'])->name('penghuni.password.email');
             Route::post('/penghuni/{id}/password/reset', [PengelolaPenghuniController::class, 'resetPassword'])->name('penghuni.password.update');
-            Route::get('/penghuni/password/reset/{token}', [PengelolaPenghuniController::class, 'showResetFormToken'])->name('password.reset');
 
             Route::get('/penghuni/{id}', [PengelolaPenghuniController::class, 'show'])->name('penghuni.show');
         });
@@ -351,7 +383,19 @@ Route::middleware(['auth', 'role:pengelola'])
         });
     });
 
-// Backward compatibility: redirect URL lama /pemilik/* ke /pengelola/*
+// Backward compatibility: redirect URL lama /pemilik// Public password reset routes (no auth, only web)
+Route::get('/pengelola/password/reset/{token}', [PengelolaPenghuniController::class, 'showResetFormToken'])
+    ->name('pengelola.password.reset');
+Route::post('/pengelola/password/reset', [PengelolaPenghuniController::class, 'resetPasswordViaEmail'])
+    ->name('pengelola.password.update');
+
+/* ke /pengelola// Public password reset routes (no auth, only web)
+Route::get('/pengelola/password/reset/{token}', [PengelolaPenghuniController::class, 'showResetFormToken'])
+    ->name('pengelola.password.reset');
+Route::post('/pengelola/password/reset', [PengelolaPenghuniController::class, 'resetPasswordViaEmail'])
+    ->name('pengelola.password.update');
+
+/*
 Route::middleware(['auth', 'role:pengelola'])->group(function () {
     Route::get('/pemilik', fn () => redirect(route('pengelola.dashboard'), 301));
     Route::get('/pemilik/{path}', function ($path) {
@@ -361,6 +405,12 @@ Route::middleware(['auth', 'role:pengelola'])->group(function () {
         return redirect('/pengelola/'.$path, 307);
     })->where('path', '.*');
 });
+
+// Public password reset routes (no auth, only web)
+Route::get('/pengelola/password/reset/{token}', [PengelolaPenghuniController::class, 'showResetFormToken'])
+    ->name('pengelola.password.reset');
+Route::post('/pengelola/password/reset', [PengelolaPenghuniController::class, 'resetPasswordViaEmail'])
+    ->name('pengelola.password.update');
 
 /*
 |--------------------------------------------------------------------------
@@ -393,6 +443,12 @@ Route::middleware(['auth', 'role:pemilik-kost'])
             Route::get('/laporan', [PemilikKostLaporanController::class, 'index'])->name('laporan.index');
         });
     });
+
+// Public password reset routes (no auth, only web)
+Route::get('/pengelola/password/reset/{token}', [PengelolaPenghuniController::class, 'showResetFormToken'])
+    ->name('pengelola.password.reset');
+Route::post('/pengelola/password/reset', [PengelolaPenghuniController::class, 'resetPasswordViaEmail'])
+    ->name('pengelola.password.update');
 
 /*
 |--------------------------------------------------------------------------

@@ -39,7 +39,11 @@ class DashboardController extends Controller
         // Tentukan Tenant Life-cycle State
         $state = 'belum_booking';
 
-        if ($activeSewa) {
+        // If there is an active lease but its end date has passed, treat it as finished.
+        if ($activeSewa && $activeSewa->tanggal_selesai->isPast()) {
+            // Consider lease as finished for dashboard purposes
+            $state = 'masa_sewa_berakhir';
+        } elseif ($activeSewa) {
             $state = 'aktif_menyewa';
         } elseif ($activeBooking) {
             if ($activeBooking->status === 'Menunggu Validasi') {

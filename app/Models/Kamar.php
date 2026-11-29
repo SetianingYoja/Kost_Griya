@@ -86,24 +86,33 @@ class Kamar extends Model
      */
     public function isAvailableForBooking(): bool
     {
-        if ($this->status !== 'Tersedia') {
+        // 1. Maintenance status stays as‑is.
+        if ($this->status === 'Tidak tersedia') {
             return false;
         }
 
+        // 2. If there is an active lease, the room is occupied.
         $hasActiveSewa = $this->sewas()->where('status', 'Aktif')->exists();
         if ($hasActiveSewa) {
             return false;
         }
 
-        $hasInProcessBooking = $this->bookings()
+        // 3. Blocking booking: in‑process and not linked to a finished lease.
+        $hasBlockingBooking = $this->bookings()
             ->whereIn('status', ['Menunggu Pembayaran', 'Menunggu Validasi', 'Aktif'])
+            ->whereDoesntHave('sewa', fn ($q) => $q->where('status', 'Selesai'))
             ->where(function ($q) {
                 $q->whereNull('batas_pembayaran')
                     ->orWhere('batas_pembayaran', '>', Carbon::now());
             })
             ->exists();
 
-        return ! $hasInProcessBooking;
+        if ($hasBlockingBooking) {
+            return false;
+        }
+
+        // 4. Room is effectively free – allow booking regardless of legacy raw status.
+        return true;
     }
 
     /**
@@ -111,26 +120,31 @@ class Kamar extends Model
      */
     public function getEffectiveStatusAttribute(): string
     {
-        if ($this->status !== 'Tersedia') {
+        // 1. Manual maintenance status stays as‑is.
+        if ($this->status === 'Tidak tersedia') {
             return $this->status;
         }
 
+        // 2. Active lease makes the room "Terisi".
         if ($this->sewas()->where('status', 'Aktif')->exists()) {
             return 'Terisi';
         }
 
-        $hasInProcessBooking = $this->bookings()
+        // 3. Booking still in process and not linked to a finished lease blocks the room.
+        $hasBlockingBooking = $this->bookings()
             ->whereIn('status', ['Menunggu Pembayaran', 'Menunggu Validasi', 'Aktif'])
+            ->whereDoesntHave('sewa', fn ($q) => $q->where('status', 'Selesai'))
             ->where(function ($q) {
                 $q->whereNull('batas_pembayaran')
                     ->orWhere('batas_pembayaran', '>', Carbon::now());
             })
             ->exists();
 
-        if ($hasInProcessBooking) {
+        if ($hasBlockingBooking) {
             return 'Sedang Diproses';
         }
 
+        // 4. No active lease and no blocking booking → free.
         return 'Tersedia';
     }
 
@@ -150,11 +164,13 @@ class Kamar extends Model
      */
     public function releaseIfAvailable(?int $excludeBookingId = null): bool
     {
-        // 1. Cek apakah ada sewa aktif untuk kamar ini
-        $hasActiveSewa = $this->sewas()
-            ->where('status', 'Aktif')
-            ->exists();
+        // 1. Manual maintenance status stays as‑is.
+        if ($this->status === 'Tidak tersedia') {
+            return false;
+        }
 
+        // 2. Active lease keeps the room as "Terisi".
+        $hasActiveSewa = $this->sewas()->where('status', 'Aktif')->exists();
         if ($hasActiveSewa) {
             if ($this->status !== 'Terisi') {
                 $this->status = 'Terisi';
@@ -164,28 +180,18 @@ class Kamar extends Model
             return false;
         }
 
-        // 2. Cek apakah ada pembayaran valid / menunggu validasi untuk kamar ini
-        $hasValidPayment = Pembayaran::whereHas('booking', function ($q) {
-            $q->where('kamar_id', $this->id);
-        })
-            ->whereIn('status', ['Menunggu Validasi', 'Lunas'])
-            ->exists();
-
-        if ($hasValidPayment) {
-            return false;
-        }
-
-        // 3. Cek apakah ada booking lain yang masih aktif atau menunggu pembayaran belum kadaluarsa
-        $otherActiveBooking = $this->bookings()
+        // 3. Blocking booking: in‑process and not linked to a finished lease.
+        $hasBlockingBooking = $this->bookings()
             ->when($excludeBookingId, fn ($q) => $q->where('id', '!=', $excludeBookingId))
             ->whereIn('status', ['Menunggu Pembayaran', 'Menunggu Validasi', 'Aktif'])
+            ->whereDoesntHave('sewa', fn ($q) => $q->where('status', 'Selesai'))
             ->where(function ($q) {
                 $q->whereNull('batas_pembayaran')
                     ->orWhere('batas_pembayaran', '>', Carbon::now());
             })
             ->exists();
 
-        if ($otherActiveBooking) {
+        if ($hasBlockingBooking) {
             if ($this->status !== 'Sedang Diproses') {
                 $this->status = 'Sedang Diproses';
                 $this->save();
@@ -194,15 +200,13 @@ class Kamar extends Model
             return false;
         }
 
-        // 4. Jika kamar bukan dalam status maintenance manual ('Tidak tersedia'), kembalikan ke 'Tersedia'
-        if ($this->status !== 'Tidak tersedia') {
+        // 4. No active lease and no blocking booking → free the room.
+        if ($this->status !== 'Tersedia') {
             $this->status = 'Tersedia';
             $this->save();
-
-            return true;
         }
 
-        return false;
+        return true;
     }
 
     public function getFotoUrlAttribute(): string

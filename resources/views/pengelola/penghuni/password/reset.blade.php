@@ -12,7 +12,7 @@
             </ul>
         </div>
     @endif
-    <form method="POST" action="{{ route('pengelola.penghuni.password.update', $penghuni->id) }}">
+    <form method="POST" action="{{ route('pengelola.password.update') }}">>
         @csrf
         <input type="hidden" name="token" value="{{ $token }}">
         <input type="hidden" name="email" value="{{ $penghuni->email }}">

@@ -68,11 +68,12 @@
                         <td>Lantai {{ $kamar->lantai }}</td>
                         <td><strong>Rp {{ number_format($kamar->harga, 0, ',', '.') }}</strong></td>
                         <td>
-                            @if($kamar->status === 'Tersedia')
+                            @php $effective = $kamar->effective_status; @endphp
+                            @if($effective === 'Tersedia')
                                 <span class="badge bg-success">Tersedia</span>
-                            @elseif($kamar->status === 'Sedang Diproses')
+                            @elseif($effective === 'Sedang Diproses')
                                 <span class="badge bg-warning text-dark">Sedang Diproses</span>
-                            @elseif($kamar->status === 'Terisi')
+                            @elseif($effective === 'Terisi')
                                 <span class="badge bg-danger">Terisi</span>
                             @else
                                 <span class="badge bg-secondary">Tidak Tersedia</span>

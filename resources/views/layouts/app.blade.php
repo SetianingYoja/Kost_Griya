@@ -188,9 +188,17 @@
                 <div class="col-lg-3 col-md-6">
                     <h5 class="mb-3">Tipe Kamar</h5>
                     <ul class="list-unstyled d-flex flex-column gap-2 small">
-                        <li><span class="text-secondary"><i class="bi bi-check2 text-primary me-2"></i> Tipe Standar (Rp 950rb/bln)</span></li>
-                        <li><span class="text-secondary"><i class="bi bi-check2 text-primary me-2"></i> Tipe Deluxe (Rp 1.35jt/bln)</span></li>
-                        <li><span class="text-secondary"><i class="bi bi-check2 text-primary me-2"></i> Tipe VIP Suite (Rp 1.85jt/bln)</span></li>
+                        @forelse($footerTipeKamars as $tipeKamar)
+                            <li>
+                                <span class="text-secondary">
+                                    <i class="bi bi-check2 text-primary me-2"></i>
+                                    {{ $tipeKamar->nama_tipe }}
+                                    (Rp {{ number_format($tipeKamar->harga_bulanan, 0, ',', '.') }}/bln)
+                                </span>
+                            </li>
+                        @empty
+                            <li class="text-secondary">Belum ada tipe kamar.</li>
+                        @endforelse
                     </ul>
                 </div>
 

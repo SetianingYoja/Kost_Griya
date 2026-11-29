@@ -6,8 +6,10 @@ use App\Models\Kamar;
 use App\Models\KostInfo;
 use App\Models\Rating;
 use App\Models\TipeKamar;
-use Illuminate\Http\Request;
 use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
 
 class VisitorController extends Controller
 {
@@ -16,7 +18,11 @@ class VisitorController extends Controller
         $kostInfo = KostInfo::first();
         $tipeKamars = TipeKamar::withCount('kamars')->get();
         $kamarUnggulan = Kamar::with('tipeKamar')->latest()->take(6)->get();
-        $totalTersedia = Kamar::where('status', 'Tersedia')->count();
+        // Count rooms whose effective status is 'Tersedia', ignoring manual maintenance.
+        $totalTersedia = Kamar::where('status', '!=', 'Tidak tersedia')
+            ->get()
+            ->filter(fn ($k) => $k->effective_status === 'Tersedia')
+            ->count();
         $totalKamar = Kamar::count();
 
         $recentRatings = Rating::with(['user', 'kamar'])
@@ -50,7 +56,6 @@ class VisitorController extends Controller
             $query->where('tipe_kamar_id', $request->tipe);
         }
 
-
         // Filter lantai
         if ($request->filled('lantai')) {
             $query->where('lantai', $request->lantai);
@@ -70,12 +75,14 @@ class VisitorController extends Controller
 
         // Filter status statis hanya digunakan jika filter tanggal TIDAK diisi
         if ($request->filled('status') && ! $isDurationFilterActive) {
-            $query->where('status', $request->status);
+            // status filter handled later using effective_status
+            // $query->where('status', $request->status);
+
         }
 
         // Filter by availability period
         if ($isDurationFilterActive) {
-            $start = \Carbon\Carbon::parse($request->start_date)->startOfDay();
+            $start = Carbon::parse($request->start_date)->startOfDay();
             $duration = (int) $request->duration;
             $end = (clone $start)->addMonths($duration)->endOfDay();
 
@@ -83,8 +90,7 @@ class VisitorController extends Controller
                 return back()->withErrors(['duration' => 'Durasi harus lebih dari 0 dan tanggal selesai harus setelah tanggal mulai.']);
             }
 
-
-            // Kamar yang secara fisik 'Tidak tersedia' (rusak/maintenance) tidak boleh muncul
+            // Exclude rooms that are physically unavailable
             $query->where('status', '!=', 'Tidak tersedia');
 
             // Exclude rooms with active leases overlapping the period
@@ -95,7 +101,6 @@ class VisitorController extends Controller
             });
 
             // Exclude rooms with bookings that occupy the period
-            // Hindari pemblokiran ganda dengan mengecualikan booking yang sudah memiliki kontrak sewa
             $query->whereDoesntHave('bookings', function ($q) use ($start, $end) {
                 $q->whereDoesntHave('sewa')
                     ->where(function ($statusQuery) {
@@ -104,13 +109,13 @@ class VisitorController extends Controller
                                 $pendingQuery->where('status', 'Menunggu Pembayaran')
                                     ->where(function ($bpQuery) {
                                         $bpQuery->whereNull('batas_pembayaran')
-                                            ->orWhere('batas_pembayaran', '>', \Carbon\Carbon::now());
+                                            ->orWhere('batas_pembayaran', '>', Carbon::now());
                                     });
                             });
                     })
                     ->where(function ($sub) use ($start, $end) {
                         $sub->where('tanggal_mulai', '<=', $end);
-                        if (\Illuminate\Support\Facades\DB::connection()->getDriverName() === 'sqlite') {
+                        if (DB::connection()->getDriverName() === 'sqlite') {
                             $sub->whereRaw("date(tanggal_mulai, '+' || durasi_bulan || ' month') >= ?", [$start->toDateString()]);
                         } else {
                             $sub->whereRaw('DATE_ADD(tanggal_mulai, INTERVAL durasi_bulan MONTH) >= ?', [$start]);
@@ -119,8 +124,30 @@ class VisitorController extends Controller
             });
         }
 
-        $kamars = $query->paginate(9)->withQueryString();
+        // Get collection
+        $allKamar = $query->get();
 
+        // Apply static status filter using effective_status if provided
+        if ($request->filled('status') && ! $isDurationFilterActive) {
+            $allKamar = $allKamar->filter(fn ($k) => $k->effective_status === $request->status);
+        }
+
+        // If a duration filter is active, we only want rooms whose effective status is Tersedia
+        if ($isDurationFilterActive) {
+            $allKamar = $allKamar->filter(fn ($k) => $k->effective_status === 'Tersedia');
+        }
+
+        // Manual pagination of the filtered collection
+        $perPage = 9;
+        $page = LengthAwarePaginator::resolveCurrentPage();
+        $pagedItems = $allKamar->slice(($page - 1) * $perPage, $perPage)->values();
+        $kamars = new LengthAwarePaginator(
+            $pagedItems,
+            $allKamar->count(),
+            $perPage,
+            $page,
+            ['path' => request()->url(), 'query' => request()->query()]
+        );
 
         $tipeKamars = TipeKamar::all();
 
@@ -131,11 +158,13 @@ class VisitorController extends Controller
     {
         $kamar = Kamar::with('tipeKamar')->findOrFail($id);
         $kostInfo = KostInfo::first();
+        // Fetch three other rooms that are effectively available.
         $kamarLain = Kamar::with('tipeKamar')
             ->where('id', '!=', $id)
-            ->where('status', 'Tersedia')
+            ->get()
+            ->filter(fn ($k) => $k->effective_status === 'Tersedia')
             ->take(3)
-            ->get();
+            ->values();
 
         $kamarRatings = Rating::with('user')
             ->validForDisplay()
@@ -148,11 +177,14 @@ class VisitorController extends Controller
         $totalKamarReviews = $kamarRatings->count();
 
         // Determine booking availability based on query parameters
-        $canBook = false;
         $startDate = $request->query('start_date');
         $duration = $request->query('duration');
-        if ($startDate && $duration && $kamar->effective_status !== 'Tidak tersedia') {
-            $start = \Carbon\Carbon::parse($startDate)->startOfDay();
+        $hasDate = $startDate && $duration;
+
+        $canBook = ! $hasDate && $kamar->effective_status === 'Tersedia';
+
+        if ($hasDate && $kamar->effective_status !== 'Tidak tersedia') {
+            $start = Carbon::parse($startDate)->startOfDay();
             $end = (clone $start)->addMonths((int) $duration)->endOfDay();
 
             $leaseOverlap = $kamar->sewas()
@@ -165,11 +197,11 @@ class VisitorController extends Controller
                 ->whereIn('status', ['Menunggu Pembayaran', 'Menunggu Validasi', 'Aktif'])
                 ->where(function ($q) {
                     $q->whereNull('batas_pembayaran')
-                      ->orWhere('batas_pembayaran', '>', \Carbon\Carbon::now());
+                        ->orWhere('batas_pembayaran', '>', Carbon::now());
                 })
                 ->where(function ($q) use ($start, $end) {
                     $q->where('tanggal_mulai', '<=', $end);
-                    if (\Illuminate\Support\Facades\DB::connection()->getDriverName() === 'sqlite') {
+                    if (DB::connection()->getDriverName() === 'sqlite') {
                         $q->whereRaw("date(tanggal_mulai, '+' || durasi_bulan || ' month') >= ?", [$start->toDateString()]);
                     } else {
                         $q->whereRaw('DATE_ADD(tanggal_mulai, INTERVAL durasi_bulan MONTH) >= ?', [$start]);
@@ -177,10 +209,12 @@ class VisitorController extends Controller
                 })
                 ->exists();
 
-            $canBook = !($leaseOverlap || $bookingOverlap);
+            $canBook = ! ($leaseOverlap || $bookingOverlap);
         }
 
-        return view('visitor.kamar.detail', compact('kamar', 'kostInfo', 'kamarLain', 'kamarRatings', 'avgKamarRating', 'totalKamarReviews', 'canBook', 'startDate', 'duration'));
+        return view('visitor.kamar.detail', compact(
+            'kamar', 'kostInfo', 'kamarLain', 'kamarRatings', 'avgKamarRating', 'totalKamarReviews', 'canBook', 'startDate', 'duration', 'hasDate'
+        ));
     }
 
     public function ulasanIndex(Request $request)

@@ -5,6 +5,7 @@ namespace App\Services;
 use Exception;
 use Midtrans\Config;
 use Midtrans\Snap;
+use Midtrans\Transaction;
 
 class MidtransService
 {
@@ -64,6 +65,11 @@ class MidtransService
         }
 
         return Snap::getSnapToken($params);
+    }
+
+    public function getTransactionStatus(string $orderId): object
+    {
+        return Transaction::status($orderId);
     }
 
     /**

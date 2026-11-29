@@ -183,7 +183,7 @@ class PerpanjanganController extends Controller
 
         if ($existingPembayaran) {
             return redirect()->route('penghuni.perpanjangan.show', $perpanjangan->id)
-                ->with('info', 'Pembayaran perpanjangan Anda telah tercatat dan sedang menunggu validasi Pemilik Kost.');
+                ->with('info', 'Pembayaran perpanjangan Anda telah tercatat dan sedang dikonfirmasi otomatis oleh Midtrans.');
         }
 
         $orderId = 'EXT-'.$perpanjangan->id.'-'.time();

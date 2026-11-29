@@ -59,7 +59,7 @@ class TagihanController extends Controller
                 ->with('info', 'Tagihan ini sudah lunas.');
         }
 
-        // Cek apakah ada pembayaran QRIS aktif yang sedang menunggu validasi
+        // Avoid starting another QRIS transaction while Midtrans is processing the current one.
         $existingPembayaran = Pembayaran::where('tagihan_id', $tagihan->id)
             ->where('jenis_pembayaran', 'Tagihan Bulanan')
             ->where('status', 'Menunggu Validasi')
@@ -68,7 +68,7 @@ class TagihanController extends Controller
 
         if ($existingPembayaran) {
             return redirect()->route('penghuni.tagihan.show', $tagihan->id)
-                ->with('info', 'Pembayaran QRIS untuk tagihan ini sudah diterima dan sedang menunggu validasi Pemilik Kost.');
+                ->with('info', 'Pembayaran QRIS untuk tagihan ini sedang diproses otomatis oleh Midtrans.');
         }
 
         $user = Auth::user();

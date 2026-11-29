@@ -195,10 +195,10 @@ class Booking extends Model
                         'jenis_pembayaran' => 'Booking Awal',
                         'nominal' => $nominal,
                         'metode_pembayaran' => 'QRIS',
-                        'midtrans_transaction_id' => 'TRX-'.$booking->kode_booking,
+                        'midtrans_transaction_id' => null,
                         'tanggal_bayar' => $booking->midtrans_paid_at ? $booking->midtrans_paid_at->toDateString() : ($booking->updated_at ? $booking->updated_at->toDateString() : now()->toDateString()),
-                        'status' => 'Lunas',
-                        'catatan_penghuni' => 'Pembayaran booking '.$booking->kode_booking,
+                        'status' => $booking->tipe_pembayaran === 'Lunas' ? 'Lunas' : 'DP Dibayar',
+                        'catatan_penghuni' => 'Pembayaran booking '.$booking->kode_booking.' via Midtrans (Order ID: '.$booking->midtrans_order_id.')',
                     ]
                 );
             }

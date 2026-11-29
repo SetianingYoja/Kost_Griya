@@ -69,7 +69,7 @@
             @endif
 
             {{-- Form Validasi Pembayaran jika pembayaran sudah masuk --}}
-            @if($perpanjangan->dpPembayaran && $perpanjangan->dpPembayaran->status === 'Menunggu Validasi')
+            @if($perpanjangan->dpPembayaran && $perpanjangan->dpPembayaran->status === 'Menunggu Validasi' && $perpanjangan->dpPembayaran->metode_pembayaran !== 'QRIS')
                 <div class="p-4 bg-light rounded-3 border mb-4">
                     <div class="d-flex align-items-center justify-content-between mb-3">
                         <h5 class="fw-bold text-secondary mb-0">
@@ -144,7 +144,7 @@
                 <div class="p-3 bg-light rounded-3 border small">
                     <div class="d-flex justify-content-between mb-1">
                         <strong>{{ $perpanjangan->dpPembayaran->kode_pembayaran }}</strong>
-                        <span class="badge bg-{{ $perpanjangan->dpPembayaran->status === 'Lunas' ? 'success' : 'warning' }}">
+                        <span class="badge bg-{{ in_array($perpanjangan->dpPembayaran->status, ['Lunas', 'DP Dibayar'], true) ? 'success' : 'warning' }}">
                             {{ $perpanjangan->dpPembayaran->status }}
                         </span>
                     </div>

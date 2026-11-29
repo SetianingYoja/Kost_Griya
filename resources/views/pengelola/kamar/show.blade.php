@@ -15,9 +15,20 @@
         <div class="card-griya p-4 mb-4">
             <div class="d-flex justify-content-between align-items-center mb-3 pb-3 border-bottom">
                 <h4 class="fw-bold text-secondary mb-0">{{ $kamar->nomor_kamar }}</h4>
-                <span class="badge bg-{{ $kamar->status === 'Tersedia' ? 'success' : ($kamar->status === 'Sedang Diproses' ? 'warning text-dark' : ($kamar->status === 'Terisi' ? 'danger' : 'secondary')) }} px-3 py-2 fs-6">
-                    {{ $kamar->status }}
-                </span>
+                <?php
+    // Determine availability based on request parameters
+    $startDate = request('start_date');
+    $duration = request('duration'); // expected in days
+    $hasDateParams = $startDate && $duration;
+    // Base availability from model status and booking logic
+    $baseAvailable = $kamar->status === 'Tersedia' && $kamar->isAvailableForBooking();
+    // If date parameters are provided, we could add further checks (e.g., overlapping bookings)
+    // For now we rely on base availability; more complex date range logic can be added later.
+    $available = $hasDateParams ? $baseAvailable : false;
+?>
+<span class="badge {{ $available ? 'bg-success' : ($hasDateParams ? 'bg-danger' : 'bg-secondary') }} px-3 py-2 fs-6">
+    {{ $available ? 'Tersedia' : ($hasDateParams ? 'Tidak Tersedia' : 'Pilih Tanggal') }}
+</span>
             </div>
 
             <div class="row g-3 small mb-4">

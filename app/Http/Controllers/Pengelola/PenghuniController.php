@@ -5,11 +5,8 @@ namespace App\Http\Controllers\Pengelola;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Str;
 
 class PenghuniController extends Controller
 {
@@ -53,6 +50,7 @@ class PenghuniController extends Controller
     public function edit($id)
     {
         $penghuni = User::findOrFail($id);
+
         return view('pengelola.penghuni.edit', compact('penghuni'));
     }
 
@@ -61,9 +59,9 @@ class PenghuniController extends Controller
         $penghuni = User::findOrFail($id);
 
         $validator = Validator::make($request->all(), [
-            'name'  => 'required|string|max:255',
-            'phone' => ['required', function($attribute, $value, $fail) {
-                if (!ctype_digit($value)) {
+            'name' => 'required|string|max:255',
+            'phone' => ['required', function ($attribute, $value, $fail) {
+                if (! ctype_digit($value)) {
                     $fail('Nomor WhatsApp hanya boleh berisi angka.');
                 } elseif (strlen($value) < 12) {
                     $fail('Nomor WhatsApp harus terdiri dari tepat 12 digit.');
@@ -71,7 +69,7 @@ class PenghuniController extends Controller
                     $fail('Nomor WhatsApp maksimal 12 digit.');
                 }
             }],
-            'email' => 'required|email|unique:users,email,' . $penghuni->id,
+            'email' => 'required|email|unique:users,email,'.$penghuni->id,
         ]);
 
         if ($validator->fails()) {
@@ -92,6 +90,7 @@ class PenghuniController extends Controller
     public function showResetForm($id)
     {
         $penghuni = User::findOrFail($id);
+
         return view('pengelola.penghuni.password.request', compact('penghuni'));
     }
 
@@ -99,7 +98,7 @@ class PenghuniController extends Controller
     {
         $penghuni = User::findOrFail($id);
         $validator = Validator::make($request->all(), [
-            'email' => 'required|email|in:' . $penghuni->email,
+            'email' => 'required|email|in:'.$penghuni->email,
         ]);
 
         if ($validator->fails()) {
@@ -134,15 +133,15 @@ class PenghuniController extends Controller
     {
         $email = request('email');
         $penghuni = User::where('email', $email)->firstOrFail();
+
         return view('pengelola.penghuni.password.reset', compact('penghuni', 'token'));
     }
 
-    public function resetPassword(Request $request, $id)
+    public function resetPasswordViaEmail(Request $request)
     {
-        $penghuni = User::findOrFail($id);
-
         $validator = Validator::make($request->all(), [
-            'token'    => 'required',
+            'token' => 'required',
+            'email' => 'required|email',
             'password' => 'required|string|min:8|confirmed',
         ]);
 
@@ -151,7 +150,7 @@ class PenghuniController extends Controller
         }
 
         $credentials = [
-            'email' => $penghuni->email,
+            'email' => $request->input('email'),
             'password' => $request->input('password'),
             'token' => $request->input('token'),
         ];
@@ -162,8 +161,8 @@ class PenghuniController extends Controller
         });
 
         if ($status === Password::PASSWORD_RESET) {
-            return redirect()->route('pengelola.penghuni.show', $penghuni->id)
-                ->with('success', 'Password berhasil direset.');
+            return redirect()->route('login')
+                ->with('success', 'Password berhasil direset. Silakan login.');
         }
 
         return redirect()->back()->withErrors(['email' => __($status)]);

@@ -66,6 +66,8 @@
                         <td>
                             @if($byr->status === 'Lunas')
                                 <span class="badge bg-success">Lunas</span>
+                            @elseif($byr->status === 'DP Dibayar')
+                                <span class="badge bg-info text-dark">DP Dibayar</span>
                             @elseif($byr->status === 'Ditolak')
                                 <span class="badge bg-danger">Ditolak</span>
                             @else
@@ -74,7 +76,7 @@
                         </td>
                         <td>
                             <a href="{{ route('pengelola.pembayaran.show', $byr->id) }}" class="btn btn-sm btn-outline-griya py-1 px-2">
-                                <i class="bi bi-eye"></i> Detail
+                                <i class="bi bi-eye"></i> {{ $byr->metode_pembayaran === 'QRIS' ? 'Lihat Status' : 'Detail' }}
                             </a>
                         </td>
                     </tr>

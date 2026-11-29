@@ -48,14 +48,14 @@
         </div>
     </div>
 
-    <!-- Booking Menunggu Validasi -->
+    <!-- Booking Menunggu Detail -->
     <div class="col-xl-3 col-md-6">
         <div class="stat-card">
             <div>
-                <span class="small text-muted fw-medium d-block mb-1">Booking Menunggu</span>
-                <h3 class="fw-bold text-secondary mb-0">{{ $bookingMenunggu }}</h3>
+                <span class="small text-muted fw-medium d-block mb-1">Kamar Tersedia</span>
+                <h3 class="fw-bold text-secondary mb-0">{{ $kamarTersedia }}</h3>
                 @if($bookingMenunggu > 0)
-                    <a href="{{ route('pengelola.booking.index', ['status' => 'Menunggu Validasi']) }}" class="small text-warning text-decoration-none fw-semibold">Perlu divalidasi &rarr;</a>
+                    <a href="{{ route('pengelola.booking.index', ['status' => 'Menunggu Detail']) }}" class="small text-warning text-decoration-none fw-semibold">Perlu divalidasi &rarr;</a>
                 @else
                     <small class="text-muted">Tidak ada antrean</small>
                 @endif
@@ -66,14 +66,14 @@
         </div>
     </div>
 
-    <!-- Pembayaran Menunggu Validasi -->
+    <!-- Pembayaran Menunggu Detail -->
     <div class="col-xl-3 col-md-6">
         <div class="stat-card">
             <div>
-                <span class="small text-muted fw-medium d-block mb-1">Pembayaran Menunggu</span>
-                <h3 class="fw-bold text-secondary mb-0">{{ $pembayaranMenunggu }}</h3>
-                @if($pembayaranMenunggu > 0)
-                    <a href="{{ route('pengelola.pembayaran.index', ['status' => 'Menunggu Validasi']) }}" class="small text-danger text-decoration-none fw-semibold">Verifikasi bukti &rarr;</a>
+                <span class="small text-muted fw-medium d-block mb-1">Pembayaran Berhasil Hari Ini</span>
+                <h3 class="fw-bold text-secondary mb-0">{{ $pembayaranBerhasilHariIni }}</h3>
+                @if($pembayaranBerhasilHariIni > 0)
+                    <a href="{{ route('pengelola.pembayaran.index', ['status' => 'Menunggu Detail']) }}" class="small text-danger text-decoration-none fw-semibold">Verifikasi bukti &rarr;</a>
                 @else
                     <small class="text-muted">Semua tervalidasi</small>
                 @endif
@@ -159,8 +159,8 @@
                                 </td>
                                 <td>{{ $bkg->kamar->nomor_kamar ?? '-' }}</td>
                                 <td>
-                                    @if($bkg->status === 'Menunggu Validasi')
-                                        <span class="badge bg-warning text-dark">Validasi</span>
+                                    @if($bkg->status === 'Menunggu Detail')
+                                        <span class="badge bg-warning text-dark">Detail</span>
                                     @elseif($bkg->status === 'Menunggu Pembayaran')
                                         <span class="badge bg-primary">Menunggu Bayar</span>
                                     @elseif($bkg->status === 'Selesai')
@@ -215,12 +215,12 @@
                                     @elseif($byr->status === 'Ditolak')
                                         <span class="badge bg-danger">Ditolak</span>
                                     @else
-                                        <span class="badge bg-warning text-dark">Perlu Validasi</span>
+                                        <span class="badge bg-warning text-dark">Perlu Detail</span>
                                     @endif
                                 </td>
                                 <td>
                                     <a href="{{ route('pengelola.pembayaran.show', $byr->id) }}" class="btn btn-sm btn-outline-griya py-0 px-2">
-                                        Validasi
+                                        Detail
                                     </a>
                                 </td>
                             </tr>
