@@ -60,6 +60,86 @@ class RatingModerasiTest extends TestCase
         $response->assertDontSee('/pemilik/rating/', false);
     }
 
+    public function test_complaint_ratings_are_visible_for_internal_evaluation_but_excluded_from_validation_queue(): void
+    {
+        $pendingComplaintRating = Rating::create([
+            'user_id' => $this->penghuni->id,
+            'jenis_rating' => 'Penanganan Keluhan',
+            'skor' => 4,
+            'komentar' => 'Keluhan lama menunggu',
+            'status' => 'Menunggu Validasi',
+        ]);
+        $approvedComplaintRating = Rating::create([
+            'user_id' => $this->penghuni->id,
+            'jenis_rating' => 'Penanganan Keluhan',
+            'skor' => 5,
+            'komentar' => 'Evaluasi penanganan keluhan',
+            'status' => 'Disetujui',
+        ]);
+
+        $pendingResponse = $this->actingAs($this->pemilik)->get(route('pengelola.rating.index', [
+            'status' => 'Menunggu Validasi',
+        ]));
+        $pendingResponse->assertDontSeeText($pendingComplaintRating->komentar);
+
+        $allRatingsResponse = $this->actingAs($this->pemilik)->get(route('pengelola.rating.index'));
+        $allRatingsResponse->assertSeeText($approvedComplaintRating->komentar);
+        $allRatingsResponse->assertSeeText('Disetujui (Internal)');
+        $allRatingsResponse->assertSeeText('Tidak ditampilkan di publik');
+        $allRatingsResponse->assertDontSee('name="rating_ids[]" value="'.$approvedComplaintRating->id.'"', false);
+        $allRatingsResponse->assertDontSee("submitSingleAction('approve', {$approvedComplaintRating->id}", false);
+
+        $this->actingAs($this->pemilik)->post(route('pengelola.rating.approve-all'));
+
+        $this->assertSame('Menunggu Validasi', $pendingComplaintRating->fresh()->status);
+    }
+
+    public function test_complaint_ratings_cannot_be_approved_rejected_or_bulk_moderated(): void
+    {
+        $rating = Rating::create([
+            'user_id' => $this->penghuni->id,
+            'jenis_rating' => 'Penanganan Keluhan',
+            'skor' => 4,
+            'komentar' => 'Evaluasi internal',
+            'status' => 'Disetujui',
+        ]);
+
+        $this->actingAs($this->pemilik)
+            ->patch(route('pengelola.rating.approve', $rating->id))
+            ->assertNotFound();
+        $this->actingAs($this->pemilik)
+            ->patch(route('pengelola.rating.reject', $rating->id))
+            ->assertNotFound();
+        $this->actingAs($this->pemilik)
+            ->post(route('pengelola.rating.bulk'), [
+                'action' => 'reject',
+                'rating_ids' => [$rating->id],
+            ])
+            ->assertSessionHasErrors('rating_ids');
+
+        $this->assertSame('Disetujui', $rating->fresh()->status);
+    }
+
+    public function test_reply_does_not_change_complaint_rating_moderation_status(): void
+    {
+        $rating = Rating::create([
+            'user_id' => $this->penghuni->id,
+            'jenis_rating' => 'Penanganan Keluhan',
+            'skor' => 4,
+            'komentar' => 'Evaluasi internal',
+            'status' => 'Menunggu Validasi',
+        ]);
+
+        $response = $this->actingAs($this->pemilik)->post(route('pengelola.rating.balas', $rating->id), [
+            'balasan' => 'Tanggapan dicatat untuk evaluasi.',
+            'setujui_sekaligus' => 1,
+        ]);
+
+        $response->assertRedirect();
+        $this->assertSame('Menunggu Validasi', $rating->fresh()->status);
+        $this->assertSame('Tanggapan dicatat untuk evaluasi.', $rating->fresh()->balasan);
+    }
+
     public function test_pemilik_can_approve_rating(): void
     {
         $rating = Rating::create([

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Booking;
 use App\Models\Kamar;
+use App\Models\Keluhan;
 use App\Models\Pembayaran;
 use App\Models\Rating;
 use App\Models\Sewa;
@@ -28,6 +29,40 @@ class RatingPublicDisplayTest extends TestCase
         foreach ([$homeResponse, $reviewsResponse] as $response) {
             $response->assertSeeText($activeBookingRating->komentar);
             $response->assertSeeText($completedBookingRating->komentar);
+        }
+    }
+
+    public function test_public_pages_display_approved_rating_with_dp_dibayar_payment(): void
+    {
+        $kamar = $this->createKamar();
+        $dpRating = $this->createRatingForPublicDisplay(
+            $kamar,
+            'dp-payment',
+            paymentStatus: 'DP Dibayar'
+        );
+
+        $homeResponse = $this->get(route('home'));
+        $reviewsResponse = $this->get(route('ulasan.index'));
+
+        foreach ([$homeResponse, $reviewsResponse] as $response) {
+            $response->assertSeeText($dpRating->komentar);
+        }
+    }
+
+    public function test_public_pages_hide_approved_complaint_ratings(): void
+    {
+        $kamar = $this->createKamar();
+        $complaintRating = $this->createRatingForPublicDisplay(
+            $kamar,
+            'internal-complaint',
+            ratingType: 'Penanganan Keluhan'
+        );
+
+        $homeResponse = $this->get(route('home'));
+        $reviewsResponse = $this->get(route('ulasan.index'));
+
+        foreach ([$homeResponse, $reviewsResponse] as $response) {
+            $response->assertDontSeeText($complaintRating->komentar);
         }
     }
 
@@ -84,6 +119,7 @@ class RatingPublicDisplayTest extends TestCase
         string $sewaStatus = 'Aktif',
         string $paymentStatus = 'Lunas',
         string $ratingStatus = 'Disetujui',
+        string $ratingType = 'Kost',
     ): Rating {
         $user = User::factory()->create();
 
@@ -116,11 +152,24 @@ class RatingPublicDisplayTest extends TestCase
             'status' => $paymentStatus,
         ]);
 
+        $keluhan = null;
+        if ($ratingType === 'Penanganan Keluhan') {
+            $keluhan = Keluhan::create([
+                'kode_keluhan' => 'KLH-'.$label,
+                'user_id' => $user->id,
+                'kamar_id' => $kamar->id,
+                'judul' => 'Keluhan uji rating '.$label,
+                'isi' => 'Keluhan untuk menguji tampilan rating.',
+                'status' => 'Selesai',
+            ]);
+        }
+
         return Rating::create([
             'user_id' => $user->id,
             'kamar_id' => $kamar->id,
             'sewa_id' => $sewa->id,
-            'jenis_rating' => 'Kost',
+            'keluhan_id' => $keluhan?->id,
+            'jenis_rating' => $ratingType,
             'skor' => 5,
             'komentar' => 'Public review '.$label,
             'status' => $ratingStatus,

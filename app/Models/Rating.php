@@ -35,6 +35,7 @@ class Rating extends Model
     public function scopeValidForDisplay($query)
     {
         return $query
+            ->where('jenis_rating', 'Kost')
             ->where('status', 'Disetujui')
             ->whereNotNull('user_id')
             ->whereNotNull('kamar_id')
@@ -44,7 +45,7 @@ class Rating extends Model
                     ->whereHas('booking', function ($bookingQuery) {
                         $bookingQuery->whereIn('status', ['Aktif', 'Selesai'])
                             ->whereHas('pembayarans', function ($pembayaranQuery) {
-                                $pembayaranQuery->where('status', 'Lunas');
+                                $pembayaranQuery->whereIn('status', ['Lunas', 'DP Dibayar']);
                             });
                     });
             });

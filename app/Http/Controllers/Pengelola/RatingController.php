@@ -21,6 +21,10 @@ class RatingController extends Controller
 
         if ($status && in_array($status, ['Menunggu Validasi', 'Disetujui', 'Ditolak'])) {
             $query->where('status', $status);
+
+            if ($status === 'Menunggu Validasi') {
+                $query->where('jenis_rating', 'Kost');
+            }
         }
 
         if ($jenis) {
@@ -48,7 +52,9 @@ class RatingController extends Controller
         $ratings = $query->latest()->paginate(10)->withQueryString();
 
         // Hitungan tab status
-        $countMenunggu = Rating::where('status', 'Menunggu Validasi')->count();
+        $countMenunggu = Rating::where('status', 'Menunggu Validasi')
+            ->where('jenis_rating', 'Kost')
+            ->count();
         $countDisetujui = Rating::where('status', 'Disetujui')->count();
         $countDitolak = Rating::where('status', 'Ditolak')->count();
         $countSemua = Rating::count();
@@ -77,7 +83,9 @@ class RatingController extends Controller
 
     public function approve($id)
     {
-        $rating = Rating::with('user')->findOrFail($id);
+        $rating = Rating::with('user')
+            ->where('jenis_rating', 'Kost')
+            ->findOrFail($id);
         $rating->status = 'Disetujui';
         $rating->disetujui_pada = Carbon::now();
         $rating->save();
@@ -87,7 +95,9 @@ class RatingController extends Controller
 
     public function reject($id)
     {
-        $rating = Rating::with('user')->findOrFail($id);
+        $rating = Rating::with('user')
+            ->where('jenis_rating', 'Kost')
+            ->findOrFail($id);
         $rating->status = 'Ditolak';
         $rating->save();
 
@@ -109,14 +119,25 @@ class RatingController extends Controller
         $rating->balasan = $request->balasan;
         $rating->dibalas_pada = Carbon::now();
 
-        if ($request->boolean('setujui_sekaligus') || $rating->status === 'Menunggu Validasi') {
+        if ($rating->jenis_rating === 'Kost'
+            && ($request->boolean('setujui_sekaligus') || $rating->status === 'Menunggu Validasi')) {
             $rating->status = 'Disetujui';
             $rating->disetujui_pada = Carbon::now();
         }
 
         $rating->save();
 
-        return back()->with('success', 'Balasan untuk ulasan '.($rating->user->name ?? 'penghuni').' berhasil disimpan'.($rating->status === 'Disetujui' ? ' dan ulasan telah disetujui.' : '.'));
+        $message = 'Balasan untuk ulasan '.($rating->user->name ?? 'penghuni').' berhasil disimpan';
+
+        if ($rating->jenis_rating === 'Penanganan Keluhan') {
+            $message .= ' untuk evaluasi internal.';
+        } else {
+            $message .= $rating->status === 'Disetujui'
+                ? ' dan ulasan telah disetujui.'
+                : '.';
+        }
+
+        return back()->with('success', $message);
     }
 
     public function bulkAction(Request $request)
@@ -132,16 +153,33 @@ class RatingController extends Controller
 
         $count = count($request->rating_ids);
 
-        if ($request->action === 'approve') {
-            Rating::whereIn('id', $request->rating_ids)->update([
-                'status' => 'Disetujui',
-                'disetujui_pada' => Carbon::now(),
+        $hasNonKostRating = Rating::whereIn('id', $request->rating_ids)
+            ->where(function ($query) {
+                $query->whereNull('jenis_rating')
+                    ->orWhere('jenis_rating', '!=', 'Kost');
+            })
+            ->exists();
+
+        if ($hasNonKostRating) {
+            return back()->withErrors([
+                'rating_ids' => 'Aksi moderasi hanya dapat diterapkan pada Rating Kost.',
             ]);
+        }
+
+        if ($request->action === 'approve') {
+            Rating::whereIn('id', $request->rating_ids)
+                ->where('jenis_rating', 'Kost')
+                ->update([
+                    'status' => 'Disetujui',
+                    'disetujui_pada' => Carbon::now(),
+                ]);
             $message = "Berhasil menyetujui {$count} ulasan sekaligus. Ulasan kini tampil di website publik.";
         } else {
-            Rating::whereIn('id', $request->rating_ids)->update([
-                'status' => 'Ditolak',
-            ]);
+            Rating::whereIn('id', $request->rating_ids)
+                ->where('jenis_rating', 'Kost')
+                ->update([
+                    'status' => 'Ditolak',
+                ]);
             $message = "Berhasil menolak {$count} ulasan sekaligus.";
         }
 
@@ -150,16 +188,20 @@ class RatingController extends Controller
 
     public function approveAll()
     {
-        $pendingCount = Rating::where('status', 'Menunggu Validasi')->count();
+        $pendingCount = Rating::where('status', 'Menunggu Validasi')
+            ->where('jenis_rating', 'Kost')
+            ->count();
 
         if ($pendingCount === 0) {
             return back()->with('info', 'Tidak ada ulasan yang sedang menunggu validasi.');
         }
 
-        Rating::where('status', 'Menunggu Validasi')->update([
-            'status' => 'Disetujui',
-            'disetujui_pada' => Carbon::now(),
-        ]);
+        Rating::where('status', 'Menunggu Validasi')
+            ->where('jenis_rating', 'Kost')
+            ->update([
+                'status' => 'Disetujui',
+                'disetujui_pada' => Carbon::now(),
+            ]);
 
         return back()->with('success', "Seluruh ulasan ({$pendingCount} ulasan) yang menunggu validasi telah berhasil disetujui.");
     }

@@ -4,10 +4,14 @@ namespace App\Http\Controllers\Pengelola;
 
 use App\Http\Controllers\Controller;
 use App\Models\Kamar;
+use App\Models\KamarFoto;
 use App\Models\TipeKamar;
 use App\Services\KamarCleanupService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 
 class KamarController extends Controller
 {
@@ -111,7 +115,7 @@ class KamarController extends Controller
 
     public function edit($id)
     {
-        $kamar = Kamar::findOrFail($id);
+        $kamar = Kamar::with('galleryImages')->findOrFail($id);
         $tipeKamars = TipeKamar::all();
 
         return view('pengelola.kamar.edit', compact('kamar', 'tipeKamars'));
@@ -130,39 +134,95 @@ class KamarController extends Controller
             'fasilitas' => ['nullable', 'string'],
             'deskripsi' => ['nullable', 'string'],
             'foto' => ['nullable', 'image', 'mimes:jpeg,png,jpg', 'max:3072'],
+            'fotos' => ['nullable', 'array'],
             'fotos.*' => ['nullable', 'image', 'mimes:jpeg,png,jpg', 'max:3072'],
+            'hapus_fotos' => ['nullable', 'array'],
+            'hapus_fotos.*' => [
+                'integer',
+                'distinct',
+                'exists:kamar_fotos,id,kamar_id,'.$kamar->id,
+            ],
         ]);
 
         if ($validated['status'] === 'Tersedia' && $kamar->sewas()->where('status', 'Aktif')->exists()) {
             return back()->withInput()->with('error', 'Status kamar tidak dapat diubah menjadi Tersedia karena kamar masih memiliki sewa aktif.');
         }
 
-        if ($request->hasFile('foto')) {
-            $path = $request->file('foto')->store('kamar', 'public');
-            $kamar->foto = $path;
-        }
+        $newGalleryPaths = [];
 
-        $kamar->nomor_kamar = $validated['nomor_kamar'];
-        $kamar->tipe_kamar_id = $validated['tipe_kamar_id'];
-        $kamar->lantai = $validated['lantai'];
-        $kamar->harga = $validated['harga'];
-        $kamar->status = $validated['status'];
-        $kamar->fasilitas = $validated['fasilitas'];
-        $kamar->deskripsi = $validated['deskripsi'];
-        $kamar->save();
+        try {
+            $deletedGalleryPaths = DB::transaction(function () use ($request, $validated, $kamar, &$newGalleryPaths) {
+                if ($request->hasFile('foto')) {
+                    $path = $request->file('foto')->store('kamar', 'public');
+                    $kamar->foto = $path;
+                }
 
-        $galleryFiles = $request->file('fotos', []);
-        if (! empty($galleryFiles)) {
-            $order = 0;
-            foreach ($galleryFiles as $galleryFile) {
-                if ($galleryFile && $galleryFile->isValid()) {
+                $kamar->nomor_kamar = $validated['nomor_kamar'];
+                $kamar->tipe_kamar_id = $validated['tipe_kamar_id'];
+                $kamar->lantai = $validated['lantai'];
+                $kamar->harga = $validated['harga'];
+                $kamar->status = $validated['status'];
+                $kamar->fasilitas = $validated['fasilitas'];
+                $kamar->deskripsi = $validated['deskripsi'];
+                $kamar->save();
+
+                $deletedGalleryPaths = [];
+                $deletedGalleryIds = $validated['hapus_fotos'] ?? [];
+
+                if (! empty($deletedGalleryIds)) {
+                    $galleryImagesToDelete = $kamar->galleryImages()
+                        ->whereIn('id', $deletedGalleryIds)
+                        ->get();
+
+                    $deletedGalleryPaths = $galleryImagesToDelete
+                        ->pluck('foto')
+                        ->unique()
+                        ->values()
+                        ->all();
+
+                    $kamar->galleryImages()
+                        ->whereIn('id', $deletedGalleryIds)
+                        ->delete();
+                }
+
+                $nextOrder = ($kamar->galleryImages()->max('urutan') ?? -1) + 1;
+
+                foreach ($validated['fotos'] ?? [] as $galleryFile) {
                     $galleryPath = $galleryFile->store('kamar', 'public');
+
+                    if (! $galleryPath) {
+                        throw new \RuntimeException('Gagal menyimpan foto galeri kamar.');
+                    }
+
+                    $newGalleryPaths[] = $galleryPath;
+
                     $kamar->galleryImages()->create([
                         'foto' => $galleryPath,
                         'is_cover' => false,
-                        'urutan' => $order++,
+                        'urutan' => $nextOrder++,
                     ]);
                 }
+
+                return $deletedGalleryPaths;
+            });
+        } catch (\Throwable $exception) {
+            if (! empty($newGalleryPaths) && ! Storage::disk('public')->delete($newGalleryPaths)) {
+                Log::warning('Gagal membersihkan foto galeri baru setelah pembaruan kamar dibatalkan.', [
+                    'kamar_id' => $kamar->id,
+                    'files' => $newGalleryPaths,
+                ]);
+            }
+
+            throw $exception;
+        }
+
+        foreach ($deletedGalleryPaths as $deletedGalleryPath) {
+            $isStillReferenced = KamarFoto::where('foto', $deletedGalleryPath)->exists()
+                || Kamar::where('foto', $deletedGalleryPath)->exists();
+
+            if (! $isStillReferenced && Storage::disk('public')->exists($deletedGalleryPath)
+                && ! Storage::disk('public')->delete($deletedGalleryPath)) {
+                throw new \RuntimeException('Gagal menghapus file foto galeri kamar.');
             }
         }
 

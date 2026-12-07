@@ -30,9 +30,11 @@ class RatingController extends Controller
         // Booking berstatus 'Selesai' berasal dari jalur transfer manual yang divalidasi Pengelola.
         // Keduanya merupakan kondisi sewa yang sah dan berhak memberi rating.
         $hasApprovedBooking = $booking && in_array($booking->status, ['Aktif', 'Selesai'], true);
-        $hasLunasPayment = $booking && $booking->pembayarans()->where('status', 'Lunas')->exists();
+        $hasValidPayment = $booking && $booking->pembayarans()
+            ->whereIn('status', ['Lunas', 'DP Dibayar'])
+            ->exists();
 
-        if (! $hasApprovedBooking || ! $hasLunasPayment) {
+        if (! $hasApprovedBooking || ! $hasValidPayment) {
             return null;
         }
 
@@ -70,7 +72,7 @@ class RatingController extends Controller
 
         if (! $activeSewa) {
             return redirect()->route('penghuni.dashboard')
-                ->with('error', 'Anda belum dapat memberi rating. Pastikan booking Anda telah disetujui, pembayaran sudah lunas, dan Anda memiliki sewa aktif.');
+                ->with('error', 'Anda belum dapat memberi rating. Pastikan booking Anda telah disetujui, pembayaran booking (DP atau lunas) sudah berhasil, dan Anda memiliki sewa aktif.');
         }
 
         $keluhan = null;
@@ -90,50 +92,68 @@ class RatingController extends Controller
 
         if (! $activeSewa) {
             return redirect()->route('penghuni.dashboard')
-                ->with('error', 'Anda belum memenuhi syarat untuk memberi rating. Pastikan booking Anda telah disetujui, pembayaran sudah lunas, dan sewa aktif sudah berjalan.');
+                ->with('error', 'Anda belum memenuhi syarat untuk memberi rating. Pastikan booking Anda telah disetujui, pembayaran booking (DP atau lunas) sudah berhasil, dan sewa aktif sudah berjalan.');
         }
 
-        $request->validate([
+        $validated = $request->validate([
             'skor' => ['required', 'integer', 'min:1', 'max:5'],
             'komentar' => ['nullable', 'string', 'max:1000'],
             'jenis_rating' => ['required', 'in:Kost,Penanganan Keluhan'],
-            'keluhan_id' => ['nullable', 'exists:keluhans,id'],
+            'keluhan_id' => [
+                'required_if:jenis_rating,Penanganan Keluhan',
+                'prohibited_if:jenis_rating,Kost',
+                'exists:keluhans,id',
+            ],
         ], [
             'skor.required' => 'Bintang penilaian (skor 1 - 5) wajib dipilih.',
             'skor.min' => 'Penilaian minimal 1 bintang.',
             'skor.max' => 'Penilaian maksimal 5 bintang.',
         ]);
 
-        if ($request->keluhan_id) {
+        $keluhan = null;
+
+        if ($validated['jenis_rating'] === 'Penanganan Keluhan') {
             $keluhan = Keluhan::where('user_id', Auth::id())
                 ->where('kamar_id', $activeSewa->kamar_id)
                 ->where('status', 'Selesai')
-                ->findOrFail($request->keluhan_id);
+                ->findOrFail($validated['keluhan_id']);
         }
 
-        $existing = Rating::where('user_id', Auth::id())
-            ->where('sewa_id', $activeSewa->id)
-            ->exists();
+        $existingRatingQuery = Rating::where('user_id', Auth::id())
+            ->where('jenis_rating', $validated['jenis_rating']);
 
-        if ($existing) {
-            return redirect()->route('penghuni.rating.index')->with('info', 'Anda sudah pernah memberi rating untuk kamar/sewa aktif ini.');
+        if ($validated['jenis_rating'] === 'Kost') {
+            $existingRatingQuery->where('sewa_id', $activeSewa->id);
+            $duplicateMessage = 'Anda sudah pernah memberi rating Kost untuk masa sewa aktif ini.';
+        } else {
+            $existingRatingQuery->where('keluhan_id', $keluhan->id);
+            $duplicateMessage = 'Anda sudah pernah memberi rating untuk keluhan ini.';
+        }
+
+        if ($existingRatingQuery->exists()) {
+            return redirect()->route('penghuni.rating.index')->with('info', $duplicateMessage);
         }
 
         $rating = Rating::create([
             'user_id' => Auth::id(),
             'kamar_id' => $activeSewa->kamar_id,
             'sewa_id' => $activeSewa->id,
-            'keluhan_id' => $request->keluhan_id,
-            'jenis_rating' => $request->jenis_rating,
-            'skor' => $request->skor,
-            'komentar' => $request->komentar,
-            'status' => 'Menunggu Validasi',
+            'keluhan_id' => $keluhan?->id,
+            'jenis_rating' => $validated['jenis_rating'],
+            'skor' => $validated['skor'],
+            'komentar' => $validated['komentar'] ?? null,
+            'status' => $validated['jenis_rating'] === 'Penanganan Keluhan'
+                ? 'Disetujui'
+                : 'Menunggu Validasi',
+            'disetujui_pada' => $validated['jenis_rating'] === 'Penanganan Keluhan'
+                ? now()
+                : null,
         ]);
 
         RiwayatAktivitas::catat(
             Auth::id(),
             'Memberikan Rating',
-            'Memberikan penilaian '.$request->skor.' bintang untuk '.$request->jenis_rating,
+            'Memberikan penilaian '.$validated['skor'].' bintang untuk '.$validated['jenis_rating'],
             'success'
         );
 

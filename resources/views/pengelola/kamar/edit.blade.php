@@ -81,8 +81,25 @@
 
                 <div class="mb-4">
                     <label class="form-label small fw-semibold text-secondary">Tambah Foto Galeri Kamar (Opsional)</label>
-                    <input type="file" name="fotos[]" class="form-control" accept="image/*" multiple>
-                    <small class="text-muted">Anda dapat menambahkan satu atau beberapa foto baru ke galeri kamar tanpa membatasi jumlah.</small>
+                    <input type="file" id="gallery-files" name="fotos[]" class="form-control" accept="image/jpeg,image/png" multiple>
+                    <small class="text-muted">Jumlah foto tidak dibatasi. Format JPEG/PNG, maksimal 3 MB per foto.</small>
+                    @if($kamar->galleryImages->isNotEmpty())
+                        <small class="text-muted d-block mt-3 mb-2">Foto galeri tersimpan (tekan × untuk memilih foto yang akan dihapus):</small>
+                        <div class="d-flex flex-wrap gap-3 mb-3">
+                            @foreach($kamar->galleryImages as $galleryImage)
+                                @php($isSelectedForDeletion = in_array($galleryImage->id, (array) old('hapus_fotos', []), true))
+                                <div class="position-relative border rounded p-1 {{ $isSelectedForDeletion ? 'border-danger opacity-50' : '' }}" data-existing-gallery-card>
+                                    <img src="{{ $galleryImage->foto_url }}" alt="Foto galeri kamar {{ $loop->iteration }}" class="rounded" style="width: 120px; height: 90px; object-fit: cover;">
+                                    <input type="checkbox" name="hapus_fotos[]" value="{{ $galleryImage->id }}" class="d-none" data-gallery-delete @checked($isSelectedForDeletion)>
+                                    <button type="button" class="btn btn-danger btn-sm position-absolute top-0 end-0 rounded-circle p-0 d-flex align-items-center justify-content-center" style="width: 26px; height: 26px; transform: translate(35%, -35%);" aria-label="Pilih foto galeri {{ $loop->iteration }} untuk dihapus" aria-pressed="{{ $isSelectedForDeletion ? 'true' : 'false' }}" data-gallery-delete-toggle>
+                                        <i class="bi bi-x-lg"></i>
+                                    </button>
+                                    <span class="position-absolute bottom-0 start-0 badge bg-danger m-1" data-gallery-delete-status @unless($isSelectedForDeletion) hidden @endunless>Dipilih untuk dihapus</span>
+                                </div>
+                            @endforeach
+                        </div>
+                    @endif
+                    <div id="gallery-preview" class="d-flex flex-wrap gap-3" aria-live="polite"></div>
                 </div>
 
                 <button type="submit" class="btn btn-primary-griya w-100 py-3 fw-semibold">
@@ -93,3 +110,49 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+    document.querySelectorAll('[data-gallery-delete-toggle]').forEach((button) => {
+        button.addEventListener('click', () => {
+            const card = button.closest('[data-existing-gallery-card]');
+            const checkbox = card.querySelector('[data-gallery-delete]');
+            const isSelected = !checkbox.checked;
+
+            checkbox.checked = isSelected;
+            button.setAttribute('aria-pressed', String(isSelected));
+            button.setAttribute(
+                'aria-label',
+                isSelected ? 'Batalkan penghapusan foto galeri' : 'Pilih foto galeri untuk dihapus'
+            );
+            card.classList.toggle('border-danger', isSelected);
+            card.classList.toggle('opacity-50', isSelected);
+            card.querySelector('[data-gallery-delete-status]').hidden = !isSelected;
+        });
+    });
+
+    const galleryFilesInput = document.getElementById('gallery-files');
+    const galleryPreview = document.getElementById('gallery-preview');
+    let galleryPreviewUrls = [];
+
+    galleryFilesInput.addEventListener('change', () => {
+        galleryPreviewUrls.forEach((url) => URL.revokeObjectURL(url));
+        galleryPreviewUrls = [];
+        galleryPreview.replaceChildren();
+
+        Array.from(galleryFilesInput.files).forEach((file) => {
+            const imageUrl = URL.createObjectURL(file);
+            galleryPreviewUrls.push(imageUrl);
+
+            const previewImage = document.createElement('img');
+            previewImage.src = imageUrl;
+            previewImage.alt = `Preview ${file.name}`;
+            previewImage.className = 'rounded border';
+            previewImage.style.width = '120px';
+            previewImage.style.height = '90px';
+            previewImage.style.objectFit = 'cover';
+            galleryPreview.append(previewImage);
+        });
+    });
+</script>
+@endpush

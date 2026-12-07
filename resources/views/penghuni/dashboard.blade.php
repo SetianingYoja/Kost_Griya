@@ -236,10 +236,14 @@
                                 <td>
                                     @if($bayar->status === 'Lunas')
                                         <span class="badge bg-success">Lunas</span>
+                                    @elseif($bayar->status === 'DP Dibayar')
+                                        <span class="badge bg-info text-dark">DP Dibayar</span>
                                     @elseif($bayar->status === 'Ditolak')
                                         <span class="badge bg-danger">Ditolak</span>
+                                    @elseif($bayar->status === 'Menunggu Validasi')
+                                        <span class="badge bg-warning text-dark">Menunggu Validasi</span>
                                     @else
-                                        <span class="badge bg-warning text-dark">Validasi</span>
+                                        <span class="badge bg-secondary">{{ $bayar->status }}</span>
                                     @endif
                                 </td>
                             </tr>

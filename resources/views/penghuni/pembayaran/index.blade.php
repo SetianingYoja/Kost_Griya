@@ -55,6 +55,8 @@
                         <td>
                             @if($pembayaran->status === 'Lunas')
                                 <span class="badge bg-success">Lunas</span>
+                            @elseif($pembayaran->status === 'DP Dibayar')
+                                <span class="badge bg-info text-dark">DP Dibayar</span>
                             @elseif($pembayaran->status === 'Ditolak')
                                 <span class="badge bg-danger">Ditolak</span>
                             @else

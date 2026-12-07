@@ -78,7 +78,7 @@
 <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
     <div>
         <h3 class="fw-bold text-secondary mb-1">Rating & Ulasan Kepuasan Penghuni</h3>
-        <p class="text-muted small mb-0">Moderasi ulasan penghuni dan kelola tanggapan sebelum ditampilkan ke publik</p>
+        <p class="text-muted small mb-0">Moderasi Rating Kost dan evaluasi internal penanganan keluhan penghuni</p>
     </div>
     <div class="d-flex align-items-center gap-2">
         @if($countMenunggu > 0)
@@ -98,7 +98,7 @@
     <i class="bi bi-shield-check fs-2 text-info flex-shrink-0"></i>
     <div class="small">
         <strong class="d-block mb-1 text-dark">Ketentuan Tampilan Website Publik:</strong>
-        Hanya rating dan ulasan dengan status <span class="badge bg-success">Disetujui</span> yang akan tampil pada website publik. Balasan Pemilik Kost akan ditampilkan secara publik tepat di bawah ulasan penghuni. Ulasan yang masih menunggu validasi atau ditolak tidak akan terlihat oleh publik.
+        Hanya <strong>Rating Kost</strong> berstatus <span class="badge bg-success">Disetujui</span> yang tampil pada website publik. Rating Penanganan Keluhan langsung disetujui untuk evaluasi internal dan tidak ditampilkan sebagai ulasan publik.
     </div>
 </div>
 
@@ -234,7 +234,7 @@
                         <th style="min-width: 140px;">Penghuni</th>
                         <th style="min-width: 140px;">Kategori & Skor</th>
                         <th style="min-width: 250px;">Ulasan & Balasan</th>
-                        <th style="min-width: 120px;">Status Moderasi</th>
+                        <th style="min-width: 120px;">Status Rating</th>
                         <th style="min-width: 100px;">Tanggal</th>
                         <th style="min-width: 110px;" class="text-center">Aksi</th>
                     </tr>
@@ -243,7 +243,11 @@
                     @forelse($ratings as $rating)
                         <tr>
                             <td class="text-center">
-                                <input type="checkbox" name="rating_ids[]" value="{{ $rating->id }}" class="form-check-input row-checkbox" onchange="updateBulkToolbar()">
+                                @if($rating->jenis_rating === 'Kost')
+                                    <input type="checkbox" name="rating_ids[]" value="{{ $rating->id }}" class="form-check-input row-checkbox" onchange="updateBulkToolbar()">
+                                @else
+                                    <span class="text-muted" title="Rating keluhan tidak memerlukan moderasi">-</span>
+                                @endif
                             </td>
                             <td>
                                 <strong class="d-block text-secondary">{{ $rating->user->name ?? 'Penghuni' }}</strong>
@@ -277,7 +281,7 @@
                                     <div class="mt-2 p-2 bg-light rounded-2 border-start border-3 border-primary small">
                                         <div class="d-flex align-items-center justify-content-between mb-1">
                                             <span class="fw-semibold text-primary">
-                                                <i class="bi bi-reply-fill me-1"></i>Balasan Pemilik Kost:
+                                                <i class="bi bi-reply-fill me-1"></i>{{ $rating->jenis_rating === 'Kost' ? 'Balasan Pemilik Kost:' : 'Catatan Internal:' }}
                                             </span>
                                             @if($rating->dibalas_pada)
                                                 <small class="text-muted">{{ $rating->dibalas_pada->format('d/m/Y') }}</small>
@@ -288,7 +292,16 @@
                                 @endif
                             </td>
                             <td>
-                                @if($rating->status === 'Disetujui')
+                                @if($rating->jenis_rating === 'Penanganan Keluhan')
+                                    @if($rating->status === 'Disetujui')
+                                        <span class="badge bg-success d-inline-flex align-items-center gap-1">
+                                            <i class="bi bi-check-circle"></i> Disetujui (Internal)
+                                        </span>
+                                    @else
+                                        <span class="badge bg-secondary">{{ $rating->status }}</span>
+                                    @endif
+                                    <small class="text-muted d-block mt-1">Tidak ditampilkan di publik</small>
+                                @elseif($rating->status === 'Disetujui')
                                     <span class="badge bg-success d-inline-flex align-items-center gap-1">
                                         <i class="bi bi-check-circle"></i> Disetujui
                                     </span>
@@ -308,22 +321,21 @@
                             </td>
                             <td class="text-center">
                                 <div class="d-inline-flex align-items-center gap-1">
-                                    <!-- Ikon ✓ = Setujui -->
-                                    @if($rating->status !== 'Disetujui')
-                                        <button type="button" class="btn btn-action-icon btn-action-approve" title="Setujui Ulasan" onclick="submitSingleAction('approve', {{ $rating->id }}, '{{ addslashes($rating->user->name ?? 'penghuni') }}')">
-                                            <i class="bi bi-check-lg"></i>
-                                        </button>
+                                    @if($rating->jenis_rating === 'Kost')
+                                        @if($rating->status !== 'Disetujui')
+                                            <button type="button" class="btn btn-action-icon btn-action-approve" title="Setujui Rating Kost" onclick="submitSingleAction('approve', {{ $rating->id }}, '{{ addslashes($rating->user->name ?? 'penghuni') }}')">
+                                                <i class="bi bi-check-lg"></i>
+                                            </button>
+                                        @endif
+
+                                        @if($rating->status !== 'Ditolak')
+                                            <button type="button" class="btn btn-action-icon btn-action-reject" title="Tolak Rating Kost" onclick="submitSingleAction('reject', {{ $rating->id }}, '{{ addslashes($rating->user->name ?? 'penghuni') }}')">
+                                                <i class="bi bi-x-lg"></i>
+                                            </button>
+                                        @endif
                                     @endif
 
-                                    <!-- Ikon ✕ = Tolak -->
-                                    @if($rating->status !== 'Ditolak')
-                                        <button type="button" class="btn btn-action-icon btn-action-reject" title="Tolak Ulasan" onclick="submitSingleAction('reject', {{ $rating->id }}, '{{ addslashes($rating->user->name ?? 'penghuni') }}')">
-                                            <i class="bi bi-x-lg"></i>
-                                        </button>
-                                    @endif
-
-                                    <!-- Ikon 💬 = Balas -->
-                                    <button type="button" class="btn btn-action-icon btn-action-reply" title="Balas Ulasan" 
+                                    <button type="button" class="btn btn-action-icon btn-action-reply" title="{{ $rating->jenis_rating === 'Kost' ? 'Balas Rating Kost' : 'Catat Tanggapan Internal' }}"
                                             onclick="openBalasModal({{ $rating->id }}, '{{ addslashes($rating->user->name ?? 'Penghuni') }}', '{{ addslashes($rating->komentar ?? '') }}', {{ $rating->skor }}, '{{ addslashes($rating->balasan ?? '') }}', '{{ $rating->status }}')">
                                         <i class="bi bi-chat-dots-fill"></i>
                                     </button>

@@ -17,6 +17,8 @@
                 <span class="badge bg-light text-primary border px-3 py-2 fw-semibold">{{ $pembayaran->jenis_pembayaran }}</span>
                 @if($pembayaran->status === 'Lunas')
                     <span class="badge bg-success px-3 py-2 fs-6">Lunas</span>
+                @elseif($pembayaran->status === 'DP Dibayar')
+                    <span class="badge bg-info text-dark px-3 py-2 fs-6">DP Dibayar</span>
                 @elseif($pembayaran->status === 'Ditolak')
                     <span class="badge bg-danger px-3 py-2 fs-6">Ditolak</span>
                 @else

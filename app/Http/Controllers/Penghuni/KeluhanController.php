@@ -34,9 +34,11 @@ class KeluhanController extends Controller
         // Booking berstatus 'Selesai' berasal dari jalur transfer manual yang divalidasi Pengelola.
         // Keduanya merupakan kondisi sewa yang sah dan berhak mengajukan keluhan.
         $hasApprovedBooking = $booking && in_array($booking->status, ['Aktif', 'Selesai'], true);
-        $hasLunasPayment = $booking && $booking->pembayarans()->where('status', 'Lunas')->exists();
+        $hasValidPayment = $booking && $booking->pembayarans()
+            ->whereIn('status', ['Lunas', 'DP Dibayar'])
+            ->exists();
 
-        if (! $hasApprovedBooking || ! $hasLunasPayment) {
+        if (! $hasApprovedBooking || ! $hasValidPayment) {
             return null;
         }
 
@@ -71,7 +73,7 @@ class KeluhanController extends Controller
 
         if (! $activeSewa) {
             return redirect()->route('penghuni.dashboard')
-                ->with('error', 'Anda belum dapat menambahkan keluhan. Pastikan booking Anda telah disetujui, pembayaran sudah lunas, dan Anda memiliki sewa aktif.');
+                ->with('error', 'Anda belum dapat menambahkan keluhan. Pastikan booking Anda telah disetujui, pembayaran booking (DP atau lunas) sudah berhasil, dan Anda memiliki sewa aktif.');
         }
 
         return view('penghuni.keluhan.create', compact('activeSewa'));
@@ -83,7 +85,7 @@ class KeluhanController extends Controller
 
         if (! $activeSewa) {
             return redirect()->route('penghuni.dashboard')
-                ->with('error', 'Anda belum memenuhi syarat untuk mengirim keluhan. Pastikan booking Anda telah disetujui, pembayaran sudah lunas, dan sewa aktif sudah berjalan.');
+                ->with('error', 'Anda belum memenuhi syarat untuk mengirim keluhan. Pastikan booking Anda telah disetujui, pembayaran booking (DP atau lunas) sudah berhasil, dan sewa aktif sudah berjalan.');
         }
 
         $request->validate([
