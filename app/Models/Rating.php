@@ -42,7 +42,7 @@ class Rating extends Model
             ->whereHas('sewa', function ($query) {
                 $query->where('status', 'Aktif')
                     ->whereHas('booking', function ($bookingQuery) {
-                        $bookingQuery->where('status', 'Selesai')
+                        $bookingQuery->whereIn('status', ['Aktif', 'Selesai'])
                             ->whereHas('pembayarans', function ($pembayaranQuery) {
                                 $pembayaranQuery->where('status', 'Lunas');
                             });
